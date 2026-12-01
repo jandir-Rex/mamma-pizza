@@ -24,8 +24,10 @@ function obtenerFirebaseMessaging() {
 
   try {
     const serviceAccount = JSON.parse(serviceAccountJson);
-    const adminPkg = admin.default || admin;
-    const certFn = adminPkg.credential?.cert || admin.credential?.cert;
+    const { initializeApp, getApps, cert } = require("firebase-admin/app");
+    const { getMessaging } = require("firebase-admin/messaging");
+    const adminPkg = { apps: getApps(), initializeApp, messaging: (app) => getMessaging(app) };
+    const certFn = cert;
     
     if (!certFn) {
       throw new Error("admin.credential.cert no está disponible en firebase-admin");
