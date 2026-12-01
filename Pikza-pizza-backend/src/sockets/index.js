@@ -34,7 +34,8 @@ function initSockets(server) {
     const { id, rol } = socket.usuario;
     socket.join(`usuario_${id}`);
 
-    if (rol === "ADMIN") {
+    const { permisos } = socket.usuario;
+    if (rol === "ADMIN" || (Array.isArray(permisos) && permisos.includes("pedidos:ver"))) {
       socket.join("admin");
     }
 

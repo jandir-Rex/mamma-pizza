@@ -75,7 +75,33 @@ const PERMISO_POR_CANAL: Record<CanalOperativo, string> = {
 };
 
 // Red de seguridad: aunque el socket falle (o el rol no reciba eventos), la lista se refresca sola
-const SINCRONIZACION_MS = 45_000;
+const SINCRONIZACION_MS = 15_000;
+
+// Aviso sonoro de pedido nuevo (WebAudio, sin archivos). Un solo AudioContext reutilizado.
+let contextoAudio: AudioContext | null = null;
+
+function sonarAviso() {
+  try {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    contextoAudio = contextoAudio ?? new Ctx();
+    const ctx = contextoAudio;
+    if (ctx.state === "suspended") void ctx.resume();
+    [880, 1175].forEach((frecuencia, i) => {
+      const inicio = ctx.currentTime + i * 0.18;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = frecuencia;
+      gain.gain.setValueAtTime(0.25, inicio);
+      gain.gain.exponentialRampToValueAtTime(0.001, inicio + 0.45);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(inicio);
+      osc.stop(inicio + 0.45);
+    });
+  } catch {
+    // Sin audio disponible: el aviso visual sigue funcionando
+  }
+}
 
 type PedidoParcial = Partial<Pedido> & { id: number };
 
@@ -123,6 +149,7 @@ export default function RegistroPedidos() {
   const [actualizando, setActualizando] = useState(false);
   const [error, setError] = useState("");
   const [enVivo, setEnVivo] = useState(false);
+  const [avisoNuevo, setAvisoNuevo] = useState<{ codigo: string; cantidad: number } | null>(null);
   const [drawerNuevoPedidoAbierto, setDrawerNuevoPedidoAbierto] = useState(false);
   const esAdmin = usuario?.rol === "ADMIN";
   const puedeGestionarReparto = esAdmin || tienePermiso("reparto:gestion");
@@ -136,6 +163,10 @@ export default function RegistroPedidos() {
   // Siempre apunta a la lista más reciente (lo usan los handlers del socket)
   const pedidosRef = useRef(pedidos);
   pedidosRef.current = pedidos;
+
+  // Igual que pedidosRef: el handler del socket siempre usa los permisos actuales
+  const canalPermitidoRef = useRef(canalPermitido);
+  canalPermitidoRef.current = canalPermitido;
 
   useEffect(() => {
     let activo = true;
@@ -184,7 +215,29 @@ export default function RegistroPedidos() {
       temporizador = setTimeout(sincronizar, 400);
     }
 
-    function alPedidoNuevo() {
+    function alPedidoNuevo(payload: unknown) {
+      const nuevo = extraerPedido(payload);
+      if (nuevo && !pedidosRef.current.some((p) => p.id === nuevo.id)) {
+        const completo = nuevo as Pedido;
+        const agregar = (actuales: Pedido[]) =>
+          actuales.some((p) => p.id === completo.id) ? actuales : [completo, ...actuales];
+        setPedidos(agregar);
+        actualizarPedidosCache(rango, agregar);
+
+        let corresponde = true;
+        try {
+          corresponde = canalPermitidoRef.current(obtenerCanalOperativo(completo));
+        } catch {
+          // Evento parcial sin canal: avisamos igual, la sincronización lo completa
+        }
+        if (corresponde) {
+          sonarAviso();
+          setAvisoNuevo((previo) => ({
+            codigo: completo.codigo ?? `#${completo.id}`,
+            cantidad: (previo?.cantidad ?? 0) + 1,
+          }));
+        }
+      }
       programarSincronizacion();
     }
 
@@ -350,6 +403,28 @@ export default function RegistroPedidos() {
 
   return (
     <div className="space-y-5">
+      {/* Aviso de pedido nuevo (tiempo real) */}
+      {avisoNuevo && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-brand-500/30 bg-brand-500/10 px-4 py-3 text-sm font-semibold text-brand-500"
+        >
+          <span>
+            🍕{" "}
+            {avisoNuevo.cantidad === 1
+              ? `Nuevo pedido ${avisoNuevo.codigo}`
+              : `${avisoNuevo.cantidad} pedidos nuevos (último ${avisoNuevo.codigo})`}
+          </span>
+          <button
+            type="button"
+            onClick={() => setAvisoNuevo(null)}
+            className="rounded-lg px-2 py-1 text-xs font-bold hover:bg-brand-500/10"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
+
       {/* Encabezado Principal */}
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
