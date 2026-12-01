@@ -19,8 +19,7 @@ class PushNotificationsService {
   static final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
   static bool _firebaseReady = false;
-  static String? _currentFid;
-  static Completer<String>? _pendingUnregistration;
+  static String? _currentToken;
 
   static Future<void> initialize() async {
     try {
@@ -51,19 +50,13 @@ class PushNotificationsService {
         unawaited(_showForegroundNotification(message));
       });
       FirebaseMessaging.onMessageOpenedApp.listen(_onMessageOpened);
-      FirebaseMessaging.instance.onRegistered.listen(
-        (fid) => unawaited(_registerIfSignedIn(fid)),
+
+      // Se dispara cuando FCM rota el token (no en el primer token).
+      FirebaseMessaging.instance.onTokenRefresh.listen(
+        (token) => unawaited(_registerIfSignedIn(token)),
         onError: (Object error, StackTrace stackTrace) {
           debugPrint(
-            '[FCM repartidor] No se pudo registrar la instalación: $error',
-          );
-        },
-      );
-      FirebaseMessaging.instance.onUnregistered.listen(
-        _onFidUnregistered,
-        onError: (Object error, StackTrace stackTrace) {
-          debugPrint(
-            '[FCM repartidor] No se pudo desregistrar la instalación: $error',
+            '[FCM repartidor] Error al renovar el token: $error',
           );
         },
       );
@@ -80,6 +73,7 @@ class PushNotificationsService {
     }
   }
 
+  /// Pide permiso, obtiene el token FCM y lo registra en el backend.
   static Future<void> syncInstallation() async {
     if (!_firebaseReady) return;
 
@@ -95,7 +89,12 @@ class PushNotificationsService {
         return;
       }
 
-      await FirebaseMessaging.instance.register();
+      final token = await _obtenerToken();
+      if (token == null) {
+        debugPrint('[FCM repartidor] No se obtuvo token FCM.');
+        return;
+      }
+      await _registerIfSignedIn(token);
     } catch (error, stackTrace) {
       debugPrint(
         '[FCM repartidor] No se pudo registrar la instalación: $error',
@@ -104,27 +103,34 @@ class PushNotificationsService {
     }
   }
 
+  /// En iOS, FCM necesita el token APNs antes de poder dar el token FCM.
+  static Future<String?> _obtenerToken() async {
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      String? apns;
+      for (var i = 0; i < 5 && apns == null; i++) {
+        apns = await FirebaseMessaging.instance.getAPNSToken();
+        if (apns == null) await Future.delayed(const Duration(seconds: 1));
+      }
+      if (apns == null) {
+        debugPrint('[FCM repartidor] Token APNs no disponible todavía.');
+        return null;
+      }
+    }
+    return FirebaseMessaging.instance.getToken();
+  }
+
+  /// Llamar al cerrar sesión, ANTES de borrar el token de sesión,
+  /// porque el DELETE al backend necesita autenticación.
   static Future<void> unregisterDevice() async {
     if (!_firebaseReady) return;
 
-    final fidAnterior = _currentFid;
-    final registroPendiente = Completer<String>();
-    _pendingUnregistration = registroPendiente;
     try {
-      await FirebaseMessaging.instance.unregister();
+      final token = _currentToken ?? await FirebaseMessaging.instance.getToken();
 
-      String? fid;
-      try {
-        fid = await registroPendiente.future.timeout(
-          const Duration(seconds: 5),
-        );
-      } on TimeoutException {
-        fid = fidAnterior;
-      }
-      if (fid != null) {
+      if (token != null) {
         try {
           await ApiClient.delete('/notificaciones/instalacion', {
-            'fid': fid,
+            'token': token,
           }).timeout(const Duration(seconds: 10));
         } catch (error, stackTrace) {
           debugPrint(
@@ -134,45 +140,36 @@ class PushNotificationsService {
         }
       } else {
         debugPrint(
-          '[FCM repartidor] No se recibió el FID para retirar del backend.',
+          '[FCM repartidor] No se encontró token para retirar del backend.',
         );
       }
+
+      await FirebaseMessaging.instance.deleteToken();
+      _currentToken = null;
     } catch (error, stackTrace) {
       debugPrint(
         '[FCM repartidor] No se pudo cerrar el registro de notificaciones: $error',
       );
       debugPrintStack(stackTrace: stackTrace);
-    } finally {
-      if (_pendingUnregistration == registroPendiente) {
-        _pendingUnregistration = null;
-      }
     }
   }
 
-  static Future<void> _registerIfSignedIn(String fid) async {
-    _currentFid = fid;
+  static Future<void> _registerIfSignedIn(String token) async {
+    _currentToken = token;
     try {
       final preferences = await SharedPreferences.getInstance();
       if (preferences.getString('token') == null) return;
-      await _registerFid(fid);
+      await _registerToken(token);
     } catch (error, stackTrace) {
-      debugPrint('[FCM repartidor] No se pudo registrar el FID: $error');
+      debugPrint('[FCM repartidor] No se pudo registrar el token: $error');
       debugPrintStack(stackTrace: stackTrace);
     }
   }
 
-  static void _onFidUnregistered(String fid) {
-    _currentFid = null;
-    final pending = _pendingUnregistration;
-    if (pending != null && !pending.isCompleted) {
-      pending.complete(fid);
-    }
-  }
-
-  static Future<void> _registerFid(String fid) async {
+  static Future<void> _registerToken(String token) async {
     await ApiClient.post('/notificaciones/instalacion', {
       'app': 'repartidor',
-      'fid': fid,
+      'token': token,
     });
   }
 
