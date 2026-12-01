@@ -22,9 +22,8 @@ class ApiClient {
   // En celular físico usa la IP de tu PC en la red (ej. http://192.168.1.20:4000/api)
   static const String baseUrl = "https://mamma-pizza-backend.onrender.com/api";
 
-  /// Tiempo máximo de espera por request.
-  /// Render (plan gratis) puede tardar ~30-60s en despertar tras inactividad,
-  /// por eso el timeout es generoso.
+  /// Tiempo máximo de espera por petición HTTP (Render puede tardar en
+  /// despertar el servicio gratuito, así que damos margen).
   static const Duration _timeout = Duration(seconds: 30);
 
   static Future<String?> _token() async {

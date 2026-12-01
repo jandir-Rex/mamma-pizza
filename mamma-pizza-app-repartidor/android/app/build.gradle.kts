@@ -10,6 +10,7 @@ android {
     namespace = "com.example.mamma_pizza_app_repartidor"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
+    buildToolsVersion = "36.0.0"
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true

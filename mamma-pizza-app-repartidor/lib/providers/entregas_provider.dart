@@ -5,6 +5,7 @@ import '../core/app_config.dart';
 import '../core/utils.dart';
 import '../models/entrega.dart';
 import '../services/pedidos_service.dart';
+import '../services/push_notifications_service.dart';
 import '../services/repartidor_service.dart';
 import '../services/ubicacion_service.dart';
 
@@ -135,6 +136,14 @@ class EntregasProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       await RepartidorService.actualizarDisponibilidad(valor);
+      
+      // Integración con Notificaciones:
+      if (valor) {
+        await PushNotificationsService.syncInstallation();
+      } else {
+        await PushNotificationsService.unregisterDevice();
+      }
+      
       return null;
     } catch (e) {
       _disponible = previo;
