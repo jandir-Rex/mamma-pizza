@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		1E5A301B309B90EB003B81F6 /* SocketIO in Frameworks */ = {isa = PBXBuildFile; productRef = 1E5A301A309B90EB003B81F6 /* SocketIO */; };
+		F18A301B309B90EB003B81F6 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = F18A301A309B90EB003B81F6 /* FirebaseMessaging */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -41,6 +42,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1E5A301B309B90EB003B81F6 /* SocketIO in Frameworks */,
+				F18A301B309B90EB003B81F6 /* FirebaseMessaging in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -115,6 +117,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				1E5A3019309B90EB003B81F6 /* XCRemoteSwiftPackageReference "socket" */,
+				F18A3019309B90EB003B81F6 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 1E5A2E36309B7ACB003B81F6 /* Products */;
@@ -360,6 +363,14 @@
 				kind = branch;
 			};
 		};
+		F18A3019309B90EB003B81F6 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 10.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -367,6 +378,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 1E5A3019309B90EB003B81F6 /* XCRemoteSwiftPackageReference "socket" */;
 			productName = SocketIO;
+		};
+		F18A301A309B90EB003B81F6 /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F18A3019309B90EB003B81F6 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

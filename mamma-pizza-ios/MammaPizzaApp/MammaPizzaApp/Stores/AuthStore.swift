@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import FirebaseMessaging
 
 @MainActor @Observable
 final class AuthStore {
@@ -32,6 +33,7 @@ final class AuthStore {
     }
 
     func logout() {
+        Task { await PushNotificationsService.shared.desregistrarToken() }
         SocketService.shared.desconectar()
         KeychainStore.remove("token")
         UserDefaults.standard.removeObject(forKey: "usuario")
@@ -42,6 +44,9 @@ final class AuthStore {
         KeychainStore.set(r.token, for: "token")
         persistir(r.usuario)
         usuario = r.usuario
+        if let fcmToken = FirebaseMessaging.Messaging.messaging().fcmToken {
+            Task { await PushNotificationsService.shared.registrarTokenEnBackend(token: fcmToken) }
+        }
     }
 
     private func persistir(_ u: Usuario) {

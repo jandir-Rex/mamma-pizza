@@ -250,6 +250,9 @@ struct CheckoutView: View {
             }
 
             carrito.vaciar()
+            NotificacionesService.shared.notificarPedidoCreado(pedidoId: pedido.id,
+                                                              codigo: pedido.codigo,
+                                                              total: pedido.total)
             onConfirmado(pedido.id, pedido.codigo)
         } catch {
             self.error = error.localizedDescription

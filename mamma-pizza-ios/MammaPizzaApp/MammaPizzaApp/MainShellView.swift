@@ -60,6 +60,24 @@ struct MainShellView: View {
         .fullScreenCover(isPresented: $nav.mostrandoCheckout) {
             CheckoutFlowView()
         }
+
+        // 4) Seguimiento desde notificación
+        .sheet(isPresented: Binding(
+            get: { nav.pedidoIdSeguimiento != nil },
+            set: { if !$0 { nav.pedidoIdSeguimiento = nil } }
+        )) {
+            if let id = nav.pedidoIdSeguimiento {
+                NavigationStack {
+                    SeguimientoView(pedidoId: id)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button("Listo") { nav.pedidoIdSeguimiento = nil }
+                                    .fontWeight(.semibold)
+                            }
+                        }
+                }
+            }
+        }
     }
 }
 

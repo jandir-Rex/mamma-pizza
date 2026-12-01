@@ -18,8 +18,18 @@ final class SeguimientoViewModel {
         if !silencioso && pedido == nil { cargando = true }
         defer { cargando = false }
         do {
-            pedido = try await PedidosService.obtenerPorId(pedidoId)
+            let anterior = pedido
+            let nuevo = try await PedidosService.obtenerPorId(pedidoId)
+            pedido = nuevo
             fallo = false
+
+            if let anterior, anterior.estado != nuevo.estado {
+                NotificacionesService.shared.notificarCambioEstado(
+                    pedidoId: nuevo.id,
+                    codigo: nuevo.codigo,
+                    estado: nuevo.estado
+                )
+            }
         } catch {
             if pedido == nil && !Task.isCancelled { fallo = true }
         }

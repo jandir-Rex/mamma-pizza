@@ -17,6 +17,9 @@ final class AppNavegacion {
     var mostrandoLogin = false
     var checkoutTrasLogin = false
 
+    /// Al tocar una notificación, abre el seguimiento de ese pedido
+    var pedidoIdSeguimiento: Int? = nil
+
     func irAMenu(_ categoria: String = "Todas") {
         categoriaMenu = categoria
         tab = .menu

@@ -16,7 +16,12 @@ struct MammaPizzaApp: App {
                 .environment(menu)
                 .environment(navegacion)
                 .tint(AppColors.primary)
-                .task { auth.intentarSesionGuardada() }
+                .task {
+                    auth.intentarSesionGuardada()
+                    NotificacionesService.shared.onTappedPedido = { id in
+                        navegacion.pedidoIdSeguimiento = id
+                    }
+                }
         }
     }
 }
