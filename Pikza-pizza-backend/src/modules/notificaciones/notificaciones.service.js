@@ -24,7 +24,7 @@ function obtenerFirebaseMessaging() {
 
   try {
     const serviceAccount = JSON.parse(serviceAccountJson);
-    const appExistente = admin.apps.find((app) => app.name === "mamma-pizza-notificaciones");
+    const appExistente = (admin.apps || []).find((app) => app.name === "mamma-pizza-notificaciones");
     const firebaseApp =
       appExistente ||
       admin.initializeApp(
