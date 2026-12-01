@@ -27,6 +27,11 @@ enum PedidosService {
         return try await APIClient.post("/pedidos", body: body)
     }
 
+    static func cancelar(_ id: Int) async throws -> Pedido {
+        // Nota: Ajusta "/cancelar" si tu backend usa otro endpoint (ej. PATCH /pedidos/\(id)/estado)
+        try await APIClient.post("/pedidos/\(id)/cancelar", body: [:])
+    }
+
     static func configPago() async throws -> ConfigPago {
         try await APIClient.get("/pedidos/config-pago")
     }

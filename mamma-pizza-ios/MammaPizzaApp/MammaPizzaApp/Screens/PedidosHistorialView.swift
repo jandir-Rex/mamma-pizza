@@ -8,8 +8,21 @@ struct PedidosHistorialView: View {
     // NUEVO: observar el estado de autenticación
     @Environment(AuthStore.self) private var auth
 
-    private var activos: [Pedido] { pedidos.filter(\.activo) }
-    private var anteriores: [Pedido] { pedidos.filter { !$0.activo } }
+    @State private var filtroSeleccionado: FiltroPedidos = .activos
+
+    enum FiltroPedidos: String, CaseIterable {
+        case activos = "En curso"
+        case cancelados = "Cancelados"
+        case anteriores = "Anteriores"
+    }
+
+    private var pedidosFiltrados: [Pedido] {
+        switch filtroSeleccionado {
+        case .activos: return pedidos.filter(\.activo)
+        case .cancelados: return pedidos.filter { $0.estado == "CANCELADO" }
+        case .anteriores: return pedidos.filter { !$0.activo && $0.estado != "CANCELADO" }
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -34,18 +47,46 @@ struct PedidosHistorialView: View {
                         description: Text("Realiza tu primer pedido para verlo aquí")
                     )
                 } else {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 28) {
-                            if !activos.isEmpty {
-                                seccion("En curso", activos)
+                    VStack(spacing: 0) {
+                        // Barra de filtros fija
+                        HStack(spacing: 8) {
+                            ForEach(FiltroPedidos.allCases, id: \.self) { filtro in
+                                Button {
+                                    withAnimation(.snappy) { filtroSeleccionado = filtro }
+                                } label: {
+                                    Text(filtro.rawValue)
+                                        .font(.subheadline.weight(.semibold))
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6)
+                                        .background(filtroSeleccionado == filtro ? AppColors.primary : Color.clear)
+                                        .foregroundStyle(filtroSeleccionado == filtro ? .white : AppColors.gris)
+                                        .clipShape(Capsule())
+                                }
                             }
-
-                            if !anteriores.isEmpty {
-                                seccion("Anteriores", anteriores)
-                            }
+                            Spacer()
                         }
                         .padding(.horizontal, 20)
-                        .padding(.top, 8)
+                        .padding(.vertical, 8)
+                        .background(AppColors.bg) // Fondo para que no se vea el scroll detrás
+
+                        // Lista con scroll
+                        ScrollView {
+                            LazyVStack(alignment: .leading, spacing: 12) {
+                                if pedidosFiltrados.isEmpty {
+                                    ContentUnavailableView("Sin pedidos", systemImage: "receipt", description: Text("No hay pedidos en esta categoría"))
+                                        .padding(.top, 40)
+                                } else {
+                                    ForEach(pedidosFiltrados) { p in
+                                        NavigationLink(value: p.id) {
+                                            FilaPedido(pedido: p)
+                                        }
+                                        .buttonStyle(.presion)
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 20)
+                            .padding(.top, 8)
+                        }
                     }
                     .contentMargins(.bottom, 70, for: .scrollContent)
                 }

@@ -25,6 +25,21 @@ final class SeguimientoViewModel {
         }
     }
 
+    var cancelando = false
+    var errorCancelacion: String?
+
+    func cancelar() async {
+        guard let p = pedido, !cancelando else { return }
+        cancelando = true
+        errorCancelacion = nil
+        do {
+            self.pedido = try await PedidosService.cancelar(p.id)
+        } catch {
+            errorCancelacion = "No se pudo cancelar. Es posible que la cocina ya haya empezado a preparar tu pedido."
+        }
+        cancelando = false
+    }
+
     /// Vive mientras la vista esté en pantalla (se lanza con .task).
     /// Si el pedido ya no está activo (ENTREGADO o CANCELADO), no se conecta al socket
     /// ni hace polling: ahorra batería y datos cuando ya no hay nada que escuchar.
@@ -85,6 +100,7 @@ final class SeguimientoViewModel {
 
 struct SeguimientoView: View {
     @State private var vm: SeguimientoViewModel
+    @State private var mostrarConfirmacion = false
     @Environment(\.scenePhase) private var scenePhase
 
     init(pedidoId: Int) {
@@ -112,11 +128,41 @@ struct SeguimientoView: View {
                         }
 
                         SeguimientoPedidoView(pedido: pedido)
+
+                        // Botón de cancelación solo si el pedido no ha entrado a cocina
+                        if pedido.estado == "CONFIRMADO" || pedido.estado == "PENDIENTE_PAGO" {
+                            Button(role: .destructive) {
+                                mostrarConfirmacion = true
+                            } label: {
+                                if vm.cancelando {
+                                    ProgressView().tint(.white)
+                                } else {
+                                    Text("Cancelar pedido")
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(AppColors.danger)
+                            .disabled(vm.cancelando)
+                            .padding(.top, 10)
+                        }
                     }
                     .padding(.horizontal, 20).padding(.vertical, 12)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .refreshable { await vm.cargar(silencioso: true) }
+                .alert("¿Cancelar pedido?", isPresented: $mostrarConfirmacion) {
+                    Button("No, mantener pedido", role: .cancel) { }
+                    Button("Sí, cancelar", role: .destructive) {
+                        Task { await vm.cancelar() }
+                    }
+                } message: {
+                    Text("¿Estás seguro de que deseas cancelar este pedido? Esta acción no se puede deshacer.")
+                }
+                .alert("Error", isPresented: .init(get: { vm.errorCancelacion != nil }, set: { if !$0 { vm.errorCancelacion = nil } })) {
+                    Button("Entendido", role: .cancel) { }
+                } message: {
+                    Text(vm.errorCancelacion ?? "")
+                }
             } else {
                 ContentUnavailableView {
                     Label(vm.fallo ? "No se pudo cargar el pedido" : "Pedido no encontrado",
