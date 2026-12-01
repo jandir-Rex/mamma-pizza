@@ -24,14 +24,22 @@ function obtenerFirebaseMessaging() {
 
   try {
     const serviceAccount = JSON.parse(serviceAccountJson);
-    const appExistente = (admin.apps || []).find((app) => app.name === "mamma-pizza-notificaciones");
+    const adminPkg = admin.default || admin;
+    const certFn = adminPkg.credential?.cert || admin.credential?.cert;
+    
+    if (!certFn) {
+      throw new Error("admin.credential.cert no está disponible en firebase-admin");
+    }
+
+    const apps = adminPkg.apps || admin.apps || [];
+    const appExistente = apps.find((app) => app.name === "mamma-pizza-notificaciones");
     const firebaseApp =
       appExistente ||
-      admin.initializeApp(
-        { credential: admin.credential.cert(serviceAccount) },
+      adminPkg.initializeApp(
+        { credential: certFn(serviceAccount) },
         "mamma-pizza-notificaciones"
       );
-    firebaseMessaging = admin.messaging(firebaseApp);
+    firebaseMessaging = adminPkg.messaging ? adminPkg.messaging(firebaseApp) : admin.messaging(firebaseApp);
     console.info("[notificaciones] Firebase Cloud Messaging inicializado.");
     return firebaseMessaging;
   } catch (error) {
@@ -72,7 +80,7 @@ async function enviarAUsuario({ usuarioId, app, titulo, cuerpo, data }) {
     for (let inicio = 0; inicio < fids.length; inicio += MAX_FIDS_POR_ENVIO) {
       const lote = fids.slice(inicio, inicio + MAX_FIDS_POR_ENVIO);
       const respuesta = await messaging.sendEachForMulticast({
-        fids: lote,
+        tokens: lote,
         notification: { title: titulo, body: cuerpo },
         data: Object.fromEntries(
           Object.entries(data).map(([clave, valor]) => [clave, String(valor)])
