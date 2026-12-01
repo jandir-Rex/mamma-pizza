@@ -1046,7 +1046,10 @@ async function misEntregas(usuarioId) {
 
 async function listarPedidosCliente(clienteId) {
   return prisma.pedido.findMany({
-    where: { clienteId },
+    where: { 
+      clienteId,
+      estado: { notIn: ["CANCELADO", "ENTREGADO"] } // Solo activos
+    },
     include: { items: { include: INCLUDE_ITEMS_PEDIDO }, pago: true },
     orderBy: { createdAt: "desc" },
   });
