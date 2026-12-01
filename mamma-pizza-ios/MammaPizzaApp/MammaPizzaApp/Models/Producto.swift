@@ -1,6 +1,6 @@
 import Foundation
 
-struct Variante: Decodable, Hashable, Identifiable {
+struct Variante: Codable, Hashable, Identifiable {
     let id: Int
     let tamano: String
     let precio: Double
@@ -16,7 +16,7 @@ struct Variante: Decodable, Hashable, Identifiable {
     }
 }
 
-struct Producto: Decodable, Hashable, Identifiable {
+struct Producto: Codable, Hashable, Identifiable {
     let id: Int
     let nombre: String
     let descripcion: String?
@@ -24,8 +24,18 @@ struct Producto: Decodable, Hashable, Identifiable {
     let categoriaNombre: String
     let variantes: [Variante]
 
-    private struct Categoria: Decodable { let nombre: String? }
+    private struct Categoria: Codable { let nombre: String? }
     enum CodingKeys: String, CodingKey { case id, nombre, descripcion, imagenUrl, categoria, variantes }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(nombre, forKey: .nombre)
+        try c.encodeIfPresent(descripcion, forKey: .descripcion)
+        try c.encodeIfPresent(imagenUrl, forKey: .imagenUrl)
+        try c.encode(Categoria(nombre: categoriaNombre), forKey: .categoria)
+        try c.encode(variantes, forKey: .variantes)
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)

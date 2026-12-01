@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import UniformTypeIdentifiers
 
 // MARK: - Utilidades
 
@@ -9,8 +10,12 @@ struct CapturaYape {
     let imagen: UIImage
 
     static func cargar(_ item: PhotosPickerItem) async -> CapturaYape? {
-        guard let data = try? await item.loadTransferable(type: Data.self),
-              let original = UIImage(data: data) else { return nil }
+        guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
+        return procesar(data: data)
+    }
+
+    static func procesar(data: Data) -> CapturaYape? {
+        guard let original = UIImage(data: data) else { return nil }
         let lado = max(original.size.width, original.size.height)
         let escala = min(1, 1280 / max(lado, 1))
         let tam = CGSize(width: original.size.width * escala, height: original.size.height * escala)
@@ -41,6 +46,7 @@ struct YapeFormularioView: View {
     @State private var copiado = false
     @State private var errorImagen = false
     @State private var qrAmpliado = false
+    @State private var mostrandoFileImporter = false
 
     /// URL del QR. Si el backend la manda relativa (/uploads/...), se completa con el host.
     private var qrURL: URL? {
@@ -64,8 +70,8 @@ struct YapeFormularioView: View {
                     .font(.footnote).foregroundStyle(AppColors.danger)
             }
 
-            paso("3. ¿A nombre de quién salió el Yape?")
-            TextField("Nombre como aparece en la captura", text: $nombre)
+            paso("3. ¿Quién realiza el pago?")
+            TextField("Nombre del titular en Yape", text: $nombre)
                 .textContentType(.name)
                 .textInputAutocapitalization(.words)
                 .textFieldStyle(.roundedBorder)
@@ -88,6 +94,23 @@ struct YapeFormularioView: View {
         }
         .sheet(isPresented: $qrAmpliado) {
             if let url = qrURL { QRAmpliadoView(url: url) }
+        }
+        .fileImporter(isPresented: $mostrandoFileImporter, allowedContentTypes: [.image]) { result in
+            switch result {
+            case .success(let url):
+                if url.startAccessingSecurityScopedResource() {
+                    defer { url.stopAccessingSecurityScopedResource() }
+                    if let data = try? Data(contentsOf: url),
+                       let nuevaCaptura = CapturaYape.procesar(data: data) {
+                        captura = nuevaCaptura
+                        errorImagen = false
+                    } else {
+                        errorImagen = true
+                    }
+                }
+            case .failure:
+                errorImagen = true
+            }
         }
     }
 
@@ -114,7 +137,7 @@ struct YapeFormularioView: View {
                         ProgressView()
                     }
                 }
-                .frame(width: 200, height: 260)
+                .frame(width: 180, height: 220)
                 .padding(8)
                 .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(
@@ -140,7 +163,7 @@ struct YapeFormularioView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(numero)
-                        .font(.title.weight(.heavy)).monospacedDigit()
+                        .font(.title2.weight(.bold)).monospacedDigit()
                         .textSelection(.enabled)
                     if let titular = config?.yapeTitular, !titular.isEmpty {
                         Text(titular).font(.footnote).foregroundStyle(AppColors.gris)
@@ -156,6 +179,7 @@ struct YapeFormularioView: View {
                         .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.borderless)
+                .animation(.snappy, value: copiado)
                 .accessibilityLabel(copiado ? "Número copiado" : "Copiar número")
             }
         } else if qrURL == nil {
@@ -183,13 +207,20 @@ struct YapeFormularioView: View {
                 }
             }
         } else {
-            PhotosPicker(selection: $item, matching: .images) {
+            Menu {
+                PhotosPicker(selection: $item, matching: .images) {
+                    Label("Elegir de Fotos", systemImage: "photo.on.rectangle")
+                }
+                Button {
+                    mostrandoFileImporter = true
+                } label: {
+                    Label("Elegir de Archivos", systemImage: "folder")
+                }
+            } label: {
                 Label("Adjuntar captura", systemImage: "photo.badge.plus")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .tint(AppColors.primary)
+            .buttonStyle(.secundario)
         }
     }
 }
@@ -273,13 +304,20 @@ struct PagaConSelector: View {
                     if !nuevo.isEmpty { exacto = false }
                 }
 
-            if !exacto, let monto = parsearMonto(texto) {
-                if monto < total {
-                    Text("El monto debe ser al menos \(total.soles)")
+            if !exacto {
+                let limpio = texto.trimmingCharacters(in: .whitespaces)
+                if let monto = parsearMonto(limpio) {
+                    if monto < total {
+                        Text("El monto debe ser al menos \(total.soles)")
+                            .font(.footnote).foregroundStyle(AppColors.danger)
+                    } else {
+                        Text("Vuelto a recibir: \((monto - total).soles)")
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(AppColors.success)
+                    }
+                } else if !limpio.isEmpty {
+                    Text("Ingresa un monto válido")
                         .font(.footnote).foregroundStyle(AppColors.danger)
-                } else {
-                    Text("Vuelto a recibir: \((monto - total).soles)")
-                        .font(.footnote.weight(.bold))
                 }
             }
         }

@@ -1,6 +1,6 @@
 import Foundation
 
-struct PrecioAgregado: Decodable, Hashable {
+struct PrecioAgregado: Codable, Hashable {
     let tamano: String
     let precio: Double
 
@@ -12,7 +12,7 @@ struct PrecioAgregado: Decodable, Hashable {
     }
 }
 
-struct Agregado: Decodable, Hashable, Identifiable {
+struct Agregado: Codable, Hashable, Identifiable {
     let id: Int
     let nombre: String
     let disponible: Bool

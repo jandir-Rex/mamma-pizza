@@ -69,6 +69,7 @@ struct PerfilView: View {
             .scrollContentBackground(.hidden)
             .fondoApp()
             .navigationTitle("Mi perfil")
+            .navigationBarTitleDisplayMode(.inline)
             .conCarritoFlotante()
             .confirmationDialog(
                 "¿Cerrar sesión?",

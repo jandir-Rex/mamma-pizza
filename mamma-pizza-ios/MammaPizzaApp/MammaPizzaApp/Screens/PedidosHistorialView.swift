@@ -7,6 +7,7 @@ struct PedidosHistorialView: View {
 
     // NUEVO: observar el estado de autenticación
     @Environment(AuthStore.self) private var auth
+    @Environment(AppNavegacion.self) private var nav
 
     @State private var filtroSeleccionado: FiltroPedidos = .activos
 
@@ -41,11 +42,34 @@ struct PedidosHistorialView: View {
                         }
                     }
                 } else if pedidos.isEmpty {
-                    ContentUnavailableView(
-                        "Todavía no tienes pedidos",
-                        systemImage: "receipt",
-                        description: Text("Realiza tu primer pedido para verlo aquí")
-                    )
+                    VStack(spacing: 20) {
+                        Spacer()
+                        Image(systemName: "takeoutbag.and.cup.and.straw")
+                            .font(.system(size: 60))
+                            .foregroundStyle(AppColors.primary)
+                        VStack(spacing: 8) {
+                            Text("Aún no tienes pedidos")
+                                .font(.title2.weight(.bold))
+                                .foregroundStyle(AppColors.texto)
+                            Text("¡Anímate a probar nuestras pizzas!")
+                                .font(.subheadline)
+                                .foregroundStyle(AppColors.gris)
+                        }
+                        Button {
+                            nav.irAMenu()
+                        } label: {
+                            Label("Explorar el menú", systemImage: "fork.knife")
+                                .font(.headline)
+                                .padding(.horizontal, 24)
+                                .padding(.vertical, 12)
+                                .background(AppColors.primary, in: Capsule())
+                                .foregroundStyle(.white)
+                        }
+                        .buttonStyle(.presion)
+                        .padding(.top, 10)
+                        Spacer()
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     VStack(spacing: 0) {
                         // Barra de filtros fija
@@ -93,6 +117,7 @@ struct PedidosHistorialView: View {
             }
             .fondoApp()
             .navigationTitle("Mis pedidos")
+            .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: Int.self) {
                 SeguimientoView(pedidoId: $0)
             }

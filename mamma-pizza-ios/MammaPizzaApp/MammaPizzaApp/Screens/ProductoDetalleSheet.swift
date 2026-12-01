@@ -34,27 +34,28 @@ struct ProductoDetalleSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
-                    cabecera
-                    seccionTamano
-                    if !compatibles.isEmpty { seccionAgregados }
-                    seccionNotas
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 24)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                cabecera
+                seccionTamano
+                if !compatibles.isEmpty { seccionAgregados }
+                seccionNotas
             }
-            .scrollDismissesKeyboard(.interactively)
-            .fondoApp()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { Button("Cerrar") { dismiss() } }
-            }
-            .safeAreaInset(edge: .bottom) { barraAgregar }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .fondoApp()
+        .safeAreaInset(edge: .bottom) { barraAgregar }
+        .overlay(alignment: .top) {
+            // Rayita blanca personalizada (drag indicator)
+            Capsule()
+                .fill(.white.opacity(0.8))
+                .frame(width: 36, height: 5)
+                .padding(.top, 8)
         }
         .presentationDetents([.fraction(0.8), .large])
-        .presentationDragIndicator(.visible)
+        .presentationDragIndicator(.hidden)
         .presentationBackground(AppColors.bg)
         .alert("Llegaste al máximo por producto", isPresented: $mostrarTopeAlcanzado) {
             Button("Entendido") { dismiss() }
@@ -66,17 +67,30 @@ struct ProductoDetalleSheet: View {
     // MARK: Secciones
 
     private var cabecera: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ProductoImagen(url: producto.imagenUrl, size: 220, radius: 28,
+        VStack(alignment: .leading, spacing: 0) {
+            // Imagen a todo el ancho, sin esquinas redondeadas, integrada al header
+            ProductoImagen(url: producto.imagenUrl, size: nil, radius: 0,
                            icono: iconoCategoria(producto.categoriaNombre))
                 .frame(maxWidth: .infinity)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(producto.nombre).font(.marca(.title))
+                .frame(height: 240)
+                .clipped()
+            
+            VStack(alignment: .leading, spacing: 8) {
+                Text(producto.nombre)
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(AppColors.texto)
                 if let d = producto.descripcion?.trimmingCharacters(in: .whitespacesAndNewlines), !d.isEmpty {
-                    Text(d).font(.subheadline).foregroundStyle(AppColors.gris)
+                    Text(d)
+                        .font(.subheadline)
+                        .foregroundStyle(AppColors.gris)
+                        .lineLimit(3)
                 }
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+            .padding(.bottom, 8)
         }
+        .padding(.horizontal, -20) // Compensa el padding del VStack padre para que la imagen llegue al borde
     }
 
     private var seccionTamano: some View {
@@ -97,7 +111,7 @@ struct ProductoDetalleSheet: View {
                                 .font(.footnote.weight(v.disponible ? .bold : .regular))
                                 .foregroundStyle(v.disponible && activo ? AppColors.primary : AppColors.gris)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .frame(maxWidth: .infinity, minHeight: 56)
                         .background(activo ? AppColors.kraftClaro : AppColors.surface,
                                     in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)

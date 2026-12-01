@@ -62,11 +62,8 @@ struct MenuView: View {
             .fondoApp()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text("MammaPizza").font(.marca(.headline)).foregroundStyle(AppColors.primary)
-                }
+                // Encabezado eliminado para ahorrar espacio
             }
-            .searchable(text: $consulta, prompt: "Buscar pizzas, bebidas, etc...")
             .conCarritoFlotante()
         }
         .task { if !menu.cargado { await menu.cargar() } }
@@ -81,6 +78,27 @@ struct MenuView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 22) {
                 if consulta.isEmpty { encabezado }
+
+                // Barra de búsqueda unificada (mismo estilo que Home)
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(AppColors.cacao)
+                    TextField("Buscar pizzas, bebidas, etc...", text: $consulta)
+                        .font(.system(size: 13, weight: .regular))
+                        .foregroundStyle(AppColors.texto)
+                    if !consulta.isEmpty {
+                        Button { consulta = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(AppColors.grisClaro)
+                        }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 46)
+                .background(AppColors.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(AppColors.hairline, lineWidth: 1))
 
                 chips
 
@@ -176,8 +194,8 @@ struct MenuView: View {
                     Button { withAnimation(.snappy) { nav.categoriaMenu = cat } } label: {
                         Label(cat, systemImage: simbolo(cat))
                             .font(.subheadline.weight(activo ? .bold : .medium))
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 40)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 34)
                             .foregroundStyle(activo ? Color.white : AppColors.texto)
                             .background(activo ? AppColors.primary : AppColors.surface, in: Capsule())
                             .overlay(Capsule().strokeBorder(activo ? Color.clear : AppColors.hairline, lineWidth: 1))

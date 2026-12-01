@@ -31,12 +31,12 @@ struct BotonPrimario: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
+            .font(.subheadline.weight(.semibold))
             .tint(.white)
-            .frame(maxWidth: .infinity, minHeight: 54)
+            .frame(maxWidth: .infinity, minHeight: 48)
             .foregroundStyle(habilitado ? Color.white : AppColors.gris)
             .background(habilitado ? AppColors.primary : AppColors.hairline,
-                        in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
@@ -47,11 +47,11 @@ struct BotonSecundario: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(.semibold))
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .font(.footnote.weight(.semibold))
+            .frame(maxWidth: .infinity, minHeight: 42)
             .foregroundStyle(habilitado ? AppColors.primary : AppColors.gris)
-            .background(AppColors.primary.opacity(0.1),
-                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(AppColors.primary.opacity(0.08),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
@@ -85,10 +85,10 @@ struct EncabezadoSeccion: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(titulo).font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
+            Text(titulo).font(.headline.weight(.semibold)).accessibilityAddTraits(.isHeader)
             Spacer()
             if let boton, let accion {
-                Button(boton, action: accion).font(.subheadline.weight(.semibold))
+                Button(boton, action: accion).font(.footnote.weight(.semibold))
             }
         }
     }
@@ -152,30 +152,37 @@ struct FilaSeleccion: View {
 
     var body: some View {
         Button(action: accion) {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Image(systemName: icono)
-                    .font(.body.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(activo ? Color.white : AppColors.cacaoTexto)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 34, height: 34)
                     .background(activo ? AppColors.primary : AppColors.kraftClaro, in: Circle())
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(titulo).font(.body.weight(.semibold)).foregroundStyle(AppColors.texto)
+                    Text(titulo)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AppColors.texto)
+                        .lineLimit(2)
                     if let subtitulo, !subtitulo.isEmpty {
-                        Text(subtitulo).font(.footnote).foregroundStyle(AppColors.gris).lineLimit(2)
+                        Text(subtitulo)
+                            .font(.caption)
+                            .foregroundStyle(AppColors.gris)
+                            .lineLimit(1)
                     }
                 }
                 Spacer(minLength: 8)
                 Image(systemName: activo ? "checkmark.circle.fill" : "circle")
-                    .imageScale(.large)
+                    .imageScale(.medium)
                     .foregroundStyle(activo ? AppColors.primary : AppColors.grisClaro)
             }
-            .padding(12)
-            .frame(minHeight: 56)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(minHeight: 48)
             .background(activo ? AppColors.kraftClaro.opacity(0.6) : AppColors.surface,
-                        in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(activo ? AppColors.primary : AppColors.hairline, lineWidth: activo ? 1.5 : 1))
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(activo ? AppColors.primary : AppColors.hairline, lineWidth: activo ? 1.25 : 0.8))
             .contentShape(Rectangle())
         }
         .buttonStyle(.presion)

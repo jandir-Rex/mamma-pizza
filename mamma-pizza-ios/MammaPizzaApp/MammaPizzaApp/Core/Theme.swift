@@ -54,14 +54,14 @@ enum AppColors {
 }
 
 extension Font {
-    /// Títulos de marca: serif nativo (New York), escala con Dynamic Type.
-    static let tituloMarca = Font.system(.title, design: .serif, weight: .bold)
+    /// Tipografía unificada: todo usa la fuente del sistema (San Francisco).
+    static let tituloMarca = Font.system(.title, weight: .bold)
     static func marca(_ estilo: Font.TextStyle = .largeTitle) -> Font {
-        .system(estilo, design: .serif, weight: .bold)
+        .system(estilo, weight: .bold)
     }
-    /// Precios: redondeado pesado.
+    /// Precios: mismo sistema, pero heavy para destacar.
     static func precio(_ estilo: Font.TextStyle = .title3) -> Font {
-        .system(estilo, design: .rounded, weight: .heavy)
+        .system(estilo, weight: .heavy)
     }
 }
 

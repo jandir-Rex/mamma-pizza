@@ -5,6 +5,8 @@ struct HomeView: View {
     @Environment(MenuStore.self) private var menu
     @Environment(AppNavegacion.self) private var nav
     @State private var seleccionado: Producto?
+    @State private var placeholderActual: String = "Buscando..."
+    @State private var tareaTimer: Task<Void, Never>? = nil
 
     /// Categorías derivadas del menú del backend. Se recalculan cuando llegan los productos.
     /// El orden respeta el orden en que aparecen en el menú.
@@ -43,15 +45,14 @@ struct HomeView: View {
                 }
             }
             .fondoApp()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text("MammaPizza").font(.marca(.headline)).foregroundStyle(AppColors.primary)
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .conCarritoFlotante()
         }
-        .task { if !menu.cargado { await menu.cargar() } }
+        .task {
+            if !menu.cargado { await menu.cargar() }
+            iniciarRotacionPlaceholder()
+        }
+        .onDisappear { tareaTimer?.cancel() }
         .sheet(item: $seleccionado) { p in
             ProductoDetalleSheet(producto: p, agregados: menu.agregados)
         }
@@ -60,17 +61,16 @@ struct HomeView: View {
     private var contenido: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                // Saludo con emoji de mano
                 if !nombre.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(saludo.uppercased())
-                            .font(.system(size: 11, weight: .bold))
-                            .tracking(1.2)
-                            .foregroundStyle(AppColors.primary)
-                        Text(nombre)
-                            .font(.marca(.title))
+                    HStack(spacing: 6) {
+                        Text("\(saludo), \(nombre)")
+                            .font(.title3.weight(.semibold))
                             .foregroundStyle(AppColors.texto)
+                        Text("👋")
+                            .font(.title3)
                     }
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .padding(.top, 8)
                 }
 
                 Button { nav.irAMenu() } label: {
@@ -78,7 +78,7 @@ struct HomeView: View {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: 16, weight: .medium))
                             .foregroundStyle(AppColors.cacao)
-                        Text("Buscar pizzas, bebidas, etc...")
+                        Text(placeholderActual)
                             .font(.system(size: 13, weight: .regular))
                             .foregroundStyle(AppColors.gris)
                             .lineLimit(1)
@@ -145,4 +145,38 @@ struct HomeView: View {
     }
 
     private var banner: some View { AdCarousel(onVerMenu: { nav.irAMenu() }) }
+
+    private func iniciarRotacionPlaceholder() {
+        tareaTimer?.cancel()
+        tareaTimer = Task { @MainActor in
+            let nombreCorto = nombre
+
+            while !Task.isCancelled {
+                var frases: [String] = []
+
+                // 1. Búsqueda genérica
+                frases.append("Buscar pizzas, bebidas...")
+
+                // 2. Categorías reales
+                let categoriasUnicas = Set(menu.productos.map(\.categoriaNombre)).filter { !$0.isEmpty }
+                for cat in categoriasUnicas.shuffled().prefix(3) {
+                    frases.append("Buscar \(cat.lowercased())...")
+                }
+
+                // 4. Productos reales
+                let productosAleatorios = menu.productos.shuffled().prefix(3)
+                for prod in productosAleatorios {
+                    frases.append("Probar \(prod.nombre)...")
+                }
+
+                if let frase = frases.randomElement() {
+                    withAnimation(.easeInOut(duration: 0.5)) {
+                        placeholderActual = frase
+                    }
+                }
+
+                try? await Task.sleep(for: .seconds(7))
+            }
+        }
+    }
 }

@@ -1,7 +1,7 @@
 import Foundation
 
-struct ItemCarrito: Identifiable, Hashable {
-    let id = UUID()
+struct ItemCarrito: Identifiable, Hashable, Codable {
+    var id = UUID()
     let producto: Producto
     let variante: Variante
     let agregados: [Agregado]

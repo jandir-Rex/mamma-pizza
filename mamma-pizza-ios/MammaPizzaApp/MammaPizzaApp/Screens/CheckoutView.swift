@@ -19,7 +19,7 @@ struct CheckoutView: View {
     // Pago
     @State private var captura: CapturaYape?
     @State private var yapeNombre = ""
-    @State private var montoExacto = true
+    @State private var montoExacto = false
     @State private var pagaConTexto = ""
 
     /// Motivo visible por el que el botón está deshabilitado (nil = listo).
@@ -42,14 +42,14 @@ struct CheckoutView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 20) {
                 resumen
                 seccionDireccion
                 seccionPago
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             .padding(.top, 8)
-            .padding(.bottom, 24)
+            .padding(.bottom, 20)
         }
         .scrollDismissesKeyboard(.interactively)
         .fondoApp()
@@ -73,33 +73,43 @@ struct CheckoutView: View {
     // MARK: Secciones
 
     private var resumen: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             EncabezadoSeccion("Tu pedido")
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 ForEach(carrito.items, id: \.id) { item in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .top, spacing: 8) {
                         Text("\(item.cantidad)×")
-                            .font(.subheadline.weight(.bold)).foregroundStyle(AppColors.primary)
-                        Text("\(item.producto.nombre) · \(item.variante.tamano.capitalizadoLimpio)")
-                            .font(.subheadline).lineLimit(2)
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(AppColors.primary)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(item.producto.nombre)
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(AppColors.texto)
+                                .lineLimit(2)
+                            Text(item.variante.tamano.capitalizadoLimpio)
+                                .font(.caption)
+                                .foregroundStyle(AppColors.gris)
+                        }
                         Spacer(minLength: 8)
-                        Text(item.subtotal.soles).font(.subheadline).foregroundStyle(AppColors.gris)
+                        Text(item.subtotal.soles)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(AppColors.texto)
                     }
                 }
             }
-            .tarjeta()
+            .tarjeta(padding: 14, radio: 16)
         }
     }
 
     private var seccionDireccion: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             EncabezadoSeccion("Dirección de entrega")
             if cargando {
-                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
+                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 16)
             } else {
                 if direcciones.isEmpty {
                     Text("Aún no tienes direcciones. Agrega dónde recibirás tu pedido.")
-                        .font(.subheadline).foregroundStyle(AppColors.gris)
+                        .font(.footnote).foregroundStyle(AppColors.gris)
                 }
                 ForEach(direcciones) { d in
                     FilaSeleccion(icono: "location.fill",
@@ -119,7 +129,7 @@ struct CheckoutView: View {
     }
 
     private var seccionPago: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             EncabezadoSeccion("Método de pago")
             FilaSeleccion(icono: "qrcode", titulo: "Yape",
                           subtitulo: "Paga con QR y adjunta tu captura",
@@ -139,25 +149,23 @@ struct CheckoutView: View {
                     PagaConSelector(total: carrito.total, exacto: $montoExacto, texto: $pagaConTexto)
                 }
             }
-            .tarjeta()
-            .transition(.opacity.combined(with: .move(edge: .top)))
+            .tarjeta(padding: 14, radio: 16)
         }
-        .animation(.snappy, value: metodo)
     }
 
     private var barraInferior: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             if let error { BannerError(error) }
 
             HStack(alignment: .firstTextBaseline) {
-                Text("Total a pagar").font(.subheadline).foregroundStyle(AppColors.gris)
+                Text("Total a pagar").font(.footnote.weight(.medium)).foregroundStyle(AppColors.gris)
                 Spacer()
-                Text(carrito.total.soles).font(.precio(.title)).foregroundStyle(AppColors.primary)
+                Text(carrito.total.soles).font(.precio(.title2)).foregroundStyle(AppColors.primary)
             }
 
             if let motivo = motivoBloqueo, !enviando {
                 Label(motivo, systemImage: "info.circle")
-                    .font(.footnote).foregroundStyle(AppColors.gris)
+                    .font(.caption).foregroundStyle(AppColors.gris)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
@@ -170,7 +178,7 @@ struct CheckoutView: View {
             .buttonStyle(.primario)
             .disabled(carrito.items.isEmpty || motivoBloqueo != nil)
         }
-        .padding(.horizontal, 20).padding(.vertical, 12)
+        .padding(.horizontal, 16).padding(.vertical, 10)
         .background(.bar)
     }
 

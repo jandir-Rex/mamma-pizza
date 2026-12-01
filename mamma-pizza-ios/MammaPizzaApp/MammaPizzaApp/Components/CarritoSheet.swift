@@ -29,14 +29,11 @@ struct CarritoSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if !carrito.items.isEmpty {
-                        Button("Vaciar", role: .destructive) {
+                        Button("Limpiar") {
                             confirmandoVaciar = true
                         }
+                        .foregroundStyle(.red)
                     }
-                }
-
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Cerrar") { dismiss() }
                 }
             }
             .confirmationDialog(
@@ -99,7 +96,7 @@ struct CarritoSheet: View {
                 Spacer()
 
                 Text(carrito.total.soles)
-                    .font(.precio(.title))
+                    .font(.precio(.title3))
                     .foregroundStyle(AppColors.primary)
                     .contentTransition(.numericText(value: carrito.total))
                     .animation(.snappy, value: carrito.total)
@@ -164,7 +161,7 @@ private struct FilaCarrito: View {
 
                 HStack {
                     Text(item.subtotal.soles)
-                        .font(.precio(.subheadline))
+                        .font(.precio(.caption).weight(.bold))
                         .foregroundStyle(AppColors.primary)
 
                     Spacer()
