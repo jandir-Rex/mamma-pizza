@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../core/theme.dart';
 import 'presionable.dart';
 
@@ -618,4 +619,88 @@ class InsigniaEstado extends StatelessWidget {
       ),
     );
   }
+}
+
+// ─────────────────────────────────────────────────────────────
+// DESLIZAR PARA ELIMINAR (derecha -> confirmación -> borrar)
+// ─────────────────────────────────────────────────────────────
+class DeslizarParaEliminar extends StatelessWidget {
+  final Object itemKey;
+  final Widget child;
+
+  /// Debe devolver true si se eliminó en el backend, false si falló o se canceló.
+  final Future<bool> Function() onConfirmarEliminar;
+
+  /// Se llama cuando la animación de salida termina (quita el item de la lista).
+  final VoidCallback onEliminado;
+
+  /// Debe coincidir con el margin inferior de la tarjeta hija.
+  final double margenInferior;
+
+  const DeslizarParaEliminar({
+    super.key,
+    required this.itemKey,
+    required this.child,
+    required this.onConfirmarEliminar,
+    required this.onEliminado,
+    this.margenInferior = 12,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Dismissible(
+      key: ValueKey(itemKey),
+      direction: DismissDirection.startToEnd, // solo hacia la derecha
+      dismissThresholds: const {DismissDirection.startToEnd: 0.4},
+      movementDuration: AppMotion.normal,
+      resizeDuration: AppMotion.normal,
+      confirmDismiss: (_) => onConfirmarEliminar(),
+      onDismissed: (_) => onEliminado(),
+      background: Container(
+        margin: EdgeInsets.only(bottom: margenInferior),
+        padding: const EdgeInsets.only(left: 22),
+        alignment: Alignment.centerLeft,
+        decoration: BoxDecoration(
+          color: AppColors.danger,
+          borderRadius: AppRadius.bMedio,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 26),
+            const SizedBox(width: 8),
+            Text(
+              "Eliminar",
+              style: AppFonts.cuerpo(size: 14, peso: FontWeight.w600, color: Colors.white),
+            ),
+          ],
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Diálogo de confirmación reutilizable. Devuelve true si el usuario confirma.
+Future<bool> confirmarEliminarDireccion(BuildContext context, String zona) async {
+  HapticFeedback.selectionClick();
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text("¿Eliminar dirección?"),
+      content: Text(zona),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text("Cancelar"),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+          child: const Text("Eliminar"),
+        ),
+      ],
+    ),
+  );
+  return r == true;
 }

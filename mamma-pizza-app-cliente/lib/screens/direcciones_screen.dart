@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../core/theme.dart';
 import '../models/direccion.dart';
 import '../services/direcciones_service.dart';
@@ -27,66 +28,94 @@ class _DireccionesScreenState extends State<DireccionesScreen> {
 
   Future<void> _cargar({bool silencioso = false}) async {
     if (!mounted) return;
+
     if (!silencioso) {
       setState(() {
         _cargando = true;
         _error = false;
       });
     }
+
     try {
       final direcciones = await DireccionesService.listar();
+
       if (!mounted) return;
+
       setState(() {
         _direcciones = direcciones;
         _error = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _error = _direcciones.isEmpty);
+      if (mounted) {
+        setState(() => _error = _direcciones.isEmpty);
+      }
     } finally {
-      if (mounted) setState(() => _cargando = false);
+      if (mounted) {
+        setState(() => _cargando = false);
+      }
     }
   }
 
   Future<void> _agregar() async {
     final nueva = await Navigator.of(context).push<Direccion>(
-      MaterialPageRoute<Direccion>(builder: (_) => const SeleccionarUbicacionScreen()),
-    );
-    if (nueva != null) _cargar(silencioso: true);
-  }
-
-  Future<void> _eliminar(Direccion d) async {
-    final confirmar = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("¿Eliminar dirección?"),
-        content: Text(d.zona),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancelar")),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: const Text("Eliminar"),
-          ),
-        ],
+      MaterialPageRoute<Direccion>(
+        builder: (_) => const SeleccionarUbicacionScreen(),
       ),
     );
 
-    if (confirmar != true) return;
+    if (nueva != null) {
+      _cargar(silencioso: true);
+    }
+  }
+
+  /// Se ejecuta al soltar el deslizamiento
+  /// y también con el botón de basura.
+  /// Devuelve true solo si se eliminó en el backend.
+  Future<bool> _confirmarYEliminar(Direccion d) async {
+    final ok = await confirmarEliminarDireccion(context, d.zona);
+
+    if (!ok) return false;
+
     try {
       await DireccionesService.eliminar(d.id);
+
       HapticFeedback.mediumImpact();
-      if (!mounted) return;
-      setState(() => _direcciones = _direcciones.where((x) => x.id != d.id).toList());
+
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
+
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text("Dirección eliminada")));
-      _cargar(silencioso: true);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst("Exception: ", ""))),
-      );
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              e.toString().replaceFirst("Exception: ", ""),
+            ),
+          ),
+        );
+
+      return false;
     }
+  }
+
+  /// Se llama cuando la tarjeta ya terminó de animarse y salió.
+  void _alEliminar(Direccion d) {
+    if (!mounted) return;
+
+    setState(() {
+      _direcciones = _direcciones
+          .where((x) => x.id != d.id)
+          .toList();
+    });
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text("Dirección eliminada"),
+        ),
+      );
   }
 
   Widget _cuerpo() {
@@ -102,6 +131,7 @@ class _DireccionesScreenState extends State<DireccionesScreen> {
         ],
       );
     }
+
     if (_error) {
       return EstadoError(
         key: const ValueKey("error"),
@@ -109,6 +139,7 @@ class _DireccionesScreenState extends State<DireccionesScreen> {
         onReintentar: _cargar,
       );
     }
+
     if (_direcciones.isEmpty) {
       return EstadoVacio(
         key: const ValueKey("vacio"),
@@ -119,6 +150,7 @@ class _DireccionesScreenState extends State<DireccionesScreen> {
         onAccion: _agregar,
       );
     }
+
     return RefreshIndicator(
       key: const ValueKey("lista"),
       color: AppColors.primary,
@@ -129,9 +161,26 @@ class _DireccionesScreenState extends State<DireccionesScreen> {
         itemCount: _direcciones.length,
         itemBuilder: (context, index) {
           final d = _direcciones[index];
+
           return Aparecer(
             indice: index,
-            child: _TarjetaDireccion(direccion: d, onEliminar: () => _eliminar(d)),
+            child: DeslizarParaEliminar(
+              itemKey: d.id,
+              onConfirmarEliminar: () => _confirmarYEliminar(d),
+              onEliminado: () => _alEliminar(d),
+              child: _TarjetaDireccion(
+                direccion: d,
+
+                // El botón de basura sigue funcionando como alternativa.
+                onEliminar: () async {
+                  final ok = await _confirmarYEliminar(d);
+
+                  if (ok) {
+                    _alEliminar(d);
+                  }
+                },
+              ),
+            ),
           );
         },
       ),
@@ -141,35 +190,48 @@ class _DireccionesScreenState extends State<DireccionesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Mis direcciones")),
-      body: AnimatedSwitcher(duration: AppMotion.normal, child: _cuerpo()),
-      floatingActionButton: (!_cargando && !_error && _direcciones.isNotEmpty)
-          ? Presionable(
-              onTap: _agregar,
-              haptico: Haptico.ligero,
-              etiquetaSemantica: "Agregar dirección",
-              child: Container(
-                height: 56,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: AppShadows.brillo(AppColors.primary),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.add_location_alt_outlined, color: Colors.white),
-                    const SizedBox(width: 8),
-                    Text(
-                      "Agregar dirección",
-                      style: AppFonts.cuerpo(size: 14, peso: FontWeight.w600, color: Colors.white),
+      appBar: AppBar(
+        title: const Text("Mis direcciones"),
+      ),
+      body: AnimatedSwitcher(
+        duration: AppMotion.normal,
+        child: _cuerpo(),
+      ),
+      floatingActionButton:
+          (!_cargando && !_error && _direcciones.isNotEmpty)
+              ? Presionable(
+                  onTap: _agregar,
+                  haptico: Haptico.ligero,
+                  etiquetaSemantica: "Agregar dirección",
+                  child: Container(
+                    height: 56,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: AppShadows.brillo(AppColors.primary),
                     ),
-                  ],
-                ),
-              ),
-            )
-          : null,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.add_location_alt_outlined,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          "Agregar dirección",
+                          style: AppFonts.cuerpo(
+                            size: 14,
+                            peso: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : null,
     );
   }
 }
@@ -177,11 +239,16 @@ class _DireccionesScreenState extends State<DireccionesScreen> {
 class _TarjetaDireccion extends StatelessWidget {
   final Direccion direccion;
   final VoidCallback onEliminar;
-  const _TarjetaDireccion({required this.direccion, required this.onEliminar});
+
+  const _TarjetaDireccion({
+    required this.direccion,
+    required this.onEliminar,
+  });
 
   @override
   Widget build(BuildContext context) {
     final d = direccion;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
@@ -197,22 +264,37 @@ class _TarjetaDireccion extends StatelessWidget {
           Container(
             width: 44,
             height: 44,
-            decoration: const BoxDecoration(color: AppColors.kraftLight, shape: BoxShape.circle),
-            child: const Icon(Icons.location_on, color: AppColors.primary),
+            decoration: const BoxDecoration(
+              color: AppColors.kraftLight,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.location_on,
+              color: AppColors.primary,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(d.zona, style: AppFonts.cuerpo(size: 14, peso: FontWeight.w600)),
+                Text(
+                  d.zona,
+                  style: AppFonts.cuerpo(
+                    size: 14,
+                    peso: FontWeight.w600,
+                  ),
+                ),
                 if (d.referencia != null && d.referencia!.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
                     d.referencia!,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppFonts.cuerpo(size: 12, color: AppColors.gray),
+                    style: AppFonts.cuerpo(
+                      size: 12,
+                      color: AppColors.gray,
+                    ),
                   ),
                 ],
               ],
@@ -221,7 +303,11 @@ class _TarjetaDireccion extends StatelessWidget {
           IconButton(
             tooltip: "Eliminar dirección",
             onPressed: onEliminar,
-            icon: const Icon(Icons.delete_outline_rounded, color: AppColors.danger, size: 22),
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              color: AppColors.danger,
+              size: 22,
+            ),
           ),
         ],
       ),
