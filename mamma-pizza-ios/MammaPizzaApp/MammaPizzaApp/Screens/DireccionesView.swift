@@ -5,6 +5,7 @@ struct DireccionesView: View {
     @State private var cargando = true
     @State private var mostrandoMapa = false
     @State private var porEliminar: Direccion?
+    @State private var eliminadas = 0      // dispara el háptico de éxito
     @State private var error: String?      // errores de eliminación (alerta)
     @State private var errorCarga: String? // errores de carga (ContentUnavailableView)
 
@@ -40,8 +41,14 @@ struct DireccionesView: View {
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
                             .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                            .swipeActions {
-                                Button("Eliminar", role: .destructive) { porEliminar = d }
+                            // Deslizar hacia la derecha -> pide confirmación
+                            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                Button {
+                                    porEliminar = d
+                                } label: {
+                                    Label("Eliminar", systemImage: "trash.fill")
+                                }
+                                .tint(AppColors.danger)
                             }
                             .contextMenu {
                                 Button("Eliminar", systemImage: "trash", role: .destructive) { porEliminar = d }
@@ -64,6 +71,7 @@ struct DireccionesView: View {
         .navigationTitle("Mis direcciones")
         .refreshable { await cargar() }
         .task { await cargar() }
+        .sensoryFeedback(.success, trigger: eliminadas)
         .sheet(isPresented: $mostrandoMapa) {
             SeleccionarUbicacionView { _ in Task { await cargar() } }
         }
@@ -98,8 +106,13 @@ struct DireccionesView: View {
         porEliminar = nil
         do {
             try await DireccionesService.eliminar(id: d.id)
-            await cargar()
+            // Quitamos la fila con animación (sin recargar, para no cortar la animación)
+            withAnimation(.snappy(duration: 0.3)) {
+                direcciones.removeAll { $0.id == d.id }
+            }
+            eliminadas += 1
         } catch {
+            // La fila sigue en la lista (ya regresó a su lugar)
             self.error = error.localizedDescription
         }
     }

@@ -16,6 +16,10 @@ struct CheckoutView: View {
     @State private var error: String?
     @State private var mostrandoMapa = false
 
+    // Eliminar dirección
+    @State private var porEliminar: Direccion?
+    @State private var eliminadas = 0 // dispara el háptico de éxito
+
     // Pago
     @State private var captura: CapturaYape?
     @State private var yapeNombre = ""
@@ -61,6 +65,7 @@ struct CheckoutView: View {
         .safeAreaInset(edge: .bottom) { barraInferior }
         .interactiveDismissDisabled(enviando)
         .task { await cargarDirecciones() }
+        .sensoryFeedback(.success, trigger: eliminadas)
         .sheet(isPresented: $mostrandoMapa) {
             SeleccionarUbicacionView { nueva in
                 direcciones.insert(nueva, at: 0)
@@ -68,6 +73,13 @@ struct CheckoutView: View {
                 error = nil
             }
         }
+        .confirmationDialog("¿Eliminar dirección?",
+                            isPresented: Binding(get: { porEliminar != nil },
+                                                 set: { if !$0 { porEliminar = nil } }),
+                            titleVisibility: .visible, presenting: porEliminar) { d in
+            Button("Eliminar", role: .destructive) { Task { await eliminarDireccion(d) } }
+            Button("Cancelar", role: .cancel) { porEliminar = nil }
+        } message: { Text($0.zona) }
     }
 
     // MARK: Secciones
@@ -112,13 +124,19 @@ struct CheckoutView: View {
                         .font(.footnote).foregroundStyle(AppColors.gris)
                 }
                 ForEach(direcciones) { d in
-                    FilaSeleccion(icono: "location.fill",
-                                  titulo: d.zona,
-                                  subtitulo: d.referencia,
-                                  activo: d.id == seleccionadaId) {
-                        seleccionadaId = d.id
-                        error = nil
+                    DeslizarParaEliminar(radio: 14, onEliminar: { porEliminar = d }) {
+                        FilaSeleccion(icono: "location.fill",
+                                      titulo: d.zona,
+                                      subtitulo: d.referencia,
+                                      activo: d.id == seleccionadaId) {
+                            seleccionadaId = d.id
+                            error = nil
+                        }
                     }
+                    .transition(.asymmetric(
+                        insertion: .opacity,
+                        removal: .move(edge: .trailing).combined(with: .opacity)
+                    ))
                 }
                 Button { mostrandoMapa = true } label: {
                     Label("Agregar dirección en el mapa", systemImage: "plus.circle.fill")
@@ -199,6 +217,22 @@ struct CheckoutView: View {
         } catch {
             // Mostrar error real: si tiene direcciones guardadas pero no hay red, debe saberlo.
             self.error = "No pudimos cargar tus direcciones. Revisa tu conexión e inténtalo de nuevo."
+        }
+    }
+
+    private func eliminarDireccion(_ d: Direccion) async {
+        porEliminar = nil
+        do {
+            try await DireccionesService.eliminar(id: d.id)
+            withAnimation(.snappy(duration: 0.3)) {
+                direcciones.removeAll { $0.id == d.id }
+                // Si borró la elegida, se elige la primera que quede (o ninguna)
+                if seleccionadaId == d.id { seleccionadaId = direcciones.first?.id }
+                error = nil
+            }
+            eliminadas += 1
+        } catch {
+            self.error = "No se pudo eliminar la dirección. \(error.localizedDescription)"
         }
     }
 
