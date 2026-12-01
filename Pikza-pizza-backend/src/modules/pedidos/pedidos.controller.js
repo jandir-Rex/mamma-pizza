@@ -244,6 +244,26 @@ async function obtenerRendimiento(req, res, next) {
   }
 }
 
+async function cancelarPedido(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    const pedido = await pedidosService.cancelarPedido(id, req.usuario);
+    res.json(pedido);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function cancelarPedido(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    const pedido = await pedidosService.cancelarPedido(id, req.usuario);
+    res.json(pedido);
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function obtenerPorId(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -276,5 +296,6 @@ module.exports = {
   auditarPedidos,
   obtenerResumenPedidos,
   obtenerRendimiento,
+  cancelarPedido,
   obtenerPorId,
 };

@@ -30,6 +30,10 @@ function permitirRepartidorOGestionReparto(req, res, next) {
 router.post("/", permitirRoles("CLIENTE", "ADMIN", "MOZO", "PERSONALIZADO"), permitirClienteOPermisoPedido, pedidosController.crearPedido);
 router.post("/:id/items", permitirRoles("ADMIN", "MOZO", "PERSONALIZADO"), permitirPermisos("pedidos:crear"), pedidosController.agregarItems);
 
+// Cancelación por parte del cliente
+router.post("/:id/cancelar", permitirRoles("CLIENTE"), pedidosController.cancelarPedido);
+router.post("/:id/cancelar", permitirRoles("CLIENTE"), pedidosController.cancelarPedido);
+
 // Consultas
 router.get("/mios", permitirRoles("CLIENTE"), pedidosController.misPedidos);
 router.get("/repartidor/mis-entregas", permitirRoles("REPARTIDOR"), pedidosController.misEntregas);

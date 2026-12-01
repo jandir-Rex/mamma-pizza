@@ -1432,6 +1432,56 @@ async function obtenerRendimiento({ desde, hasta } = {}, solicitante) {
   };
 }
 
+async function cancelarPedido(pedidoId, solicitante) {
+  const pedido = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM pedidos WHERE id = ${pedidoId} FOR UPDATE`;
+    const actual = await tx.pedido.findUnique({ where: { id: pedidoId } });
+
+    if (!actual) throw errorHttp("Pedido no encontrado", 404);
+    if (actual.clienteId !== solicitante.id) throw errorHttp("Este pedido no es tuyo", 403);
+
+    if (!["PENDIENTE_PAGO", "CONFIRMADO"].includes(actual.estado)) {
+      throw errorHttp("El pedido ya está en preparación o en camino, no se puede cancelar.", 409);
+    }
+
+    return tx.pedido.update({
+      where: { id: pedidoId },
+      data: { estado: "CANCELADO" },
+      include: INCLUDE_PEDIDO_COMPLETO,
+    });
+  });
+
+  emitPedidoActualizado(pedido);
+  void notificacionesService.notificarClienteEstado(pedido);
+
+  return pedido;
+}
+
+async function cancelarPedido(pedidoId, solicitante) {
+  const pedido = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM pedidos WHERE id = ${pedidoId} FOR UPDATE`;
+    const actual = await tx.pedido.findUnique({ where: { id: pedidoId } });
+
+    if (!actual) throw errorHttp("Pedido no encontrado", 404);
+    if (actual.clienteId !== solicitante.id) throw errorHttp("Este pedido no es tuyo", 403);
+
+    if (!["PENDIENTE_PAGO", "CONFIRMADO"].includes(actual.estado)) {
+      throw errorHttp("El pedido ya está en preparación o en camino, no se puede cancelar.", 409);
+    }
+
+    return tx.pedido.update({
+      where: { id: pedidoId },
+      data: { estado: "CANCELADO" },
+      include: INCLUDE_PEDIDO_COMPLETO,
+    });
+  });
+
+  emitPedidoActualizado(pedido);
+  void notificacionesService.notificarClienteEstado(pedido);
+
+  return pedido;
+}
+
 async function obtenerPorId(id, solicitante) {
   let where = { id };
 
@@ -1646,6 +1696,7 @@ module.exports = {
   auditarPedidos,
   obtenerResumenPedidos,
   obtenerRendimiento,
+  cancelarPedido,
   obtenerPorId,
   agregarItemsAPedido,
 };
